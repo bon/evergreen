@@ -199,9 +199,10 @@ ordinary Lisp LOAD of this file and run the same system checks.
 
 ### Babel in the saved REPL
 
-Use Evergreen's audited EGCL ports of trivial-features, Alexandria and
-Babel. Keep this source registry separate from the default ocicl releases
-so ASDF cannot pick another copy of the same system.
+Use Evergreen's audited EGCL ports of trivial-features, Alexandria,
+Closer MOP, Trivial CLtL2 and Babel. Keep this source registry separate
+from the default ocicl releases so ASDF cannot pick another copy of the
+same system.
 
 ```sh
 mkdir -p build/babel-ports
