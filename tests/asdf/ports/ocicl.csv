@@ -1,6 +1,7 @@
 alexandria, git+https://github.com/atgreen/alexandria@ec09d2346f2314fe799cd76002e465b88623417d#ref=ec09d2346f2314fe799cd76002e465b88623417d, alexandria-ec09d23/alexandria.asd
 babel, git+https://github.com/atgreen/babel@75fc2911f83711278d1717e5786bbc7cc4a5da7c#ref=75fc2911f83711278d1717e5786bbc7cc4a5da7c, babel-75fc291/babel.asd
 bordeaux-threads, git+https://github.com/atgreen/bordeaux-threads@2f736ed7ef61d1856f2c6a5aefde9a5ee7b3b66f#ref=2f736ed7ef61d1856f2c6a5aefde9a5ee7b3b66f, bordeaux-threads-2f736ed/bordeaux-threads.asd
+cl-fad, git+https://github.com/atgreen/cl-fad@511858c32f395d6f9ce98b044f4d8b0244e81c3a#ref=511858c32f395d6f9ce98b044f4d8b0244e81c3a, cl-fad-511858c/cl-fad.asd
 closer-mop, git+https://github.com/atgreen/closer-mop@bc2d7d97324c13d02d5ff61fb861f5a03ad58b19#ref=bc2d7d97324c13d02d5ff61fb861f5a03ad58b19, closer-mop-bc2d7d9/closer-mop.asd
 trivial-cltl2, git+https://github.com/atgreen/trivial-cltl2@cf3253050711277e847a9dc445a45fa7170dc9cb#ref=cf3253050711277e847a9dc445a45fa7170dc9cb, trivial-cltl2-cf32530/trivial-cltl2.asd
 trivial-features, git+https://github.com/atgreen/trivial-features@651e8ea90db0b143d39b9a414ee382ec62efad2f, trivial-features-651e8ea/trivial-features.asd
