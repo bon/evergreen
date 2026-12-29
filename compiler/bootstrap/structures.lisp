@@ -283,13 +283,15 @@ target names to preceding plans. No defaults run at definition time."
            unless (getf slot :read-only)
              collect `(,defun (,setf ,accessor) (,value ,object) (,setf ,ref ,value))))))
 
-(defun structure-definitions (world plan)
+(defun structure-definitions (world plan &optional parent)
   "Expand a plan into target DEFUNs. Internal operators carry symbolic
 layout names until the unit is linked. Only constructor operands are
-ordinary source expressions."
+ordinary source expressions. PARENT is the included structure's plan,
+whose slot accessors an inherited slot keeps when the names coincide."
   (let ((defun (target-symbol world "CL" "DEFUN"))
         (setf (target-symbol world "CL" "SETF"))
         (name (getf plan :name))
+        (parent-slots (getf parent :slots))
         (definitions nil))
     (flet ((define (function args operation)
              (when function
@@ -303,15 +305,19 @@ ordinary source expressions."
         (define (getf plan :predicate) (list object) (list '%structure-p name object))
         ;; Copy the actual layout, including the extension slots of a child.
         (define (getf plan :copier) (list object) (list '%copy-structure name object)))
-      (dolist (slot (getf plan :slots))
-        (let ((accessor (getf slot :accessor))
-              (index (getf slot :index))
-              (object (make-symbol "OBJECT"))
-              (value (make-symbol "VALUE")))
-          (define accessor (list object) (list '%structure-ref name index object))
-          (unless (getf slot :read-only)
-            (define (list setf accessor) (list value object)
-                    (list '%structure-set name index object value))))))
+      (loop for slot in (getf plan :slots) for index from 0
+            for inherited = (and (< index (length parent-slots))
+                                 (getf (nth index parent-slots) :accessor))
+            unless (eq (getf slot :accessor) inherited)
+              do (let ((accessor (getf slot :accessor))
+                       (index (getf slot :index))
+                       (object (make-symbol "OBJECT"))
+                       (value (make-symbol "VALUE")))
+                   (define accessor (list object)
+                           (list '%structure-ref name index object))
+                   (unless (getf slot :read-only)
+                     (define (list setf accessor) (list value object)
+                             (list '%structure-set name index object value))))))
     (nreverse definitions)))
 
 (defun structure-lineage (layouts name)

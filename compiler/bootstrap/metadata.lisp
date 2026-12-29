@@ -430,7 +430,8 @@
   (check-plan-fields plan '(:name :documentation :parent :predicate :copier :constructors :slots))
   (let* ((name (getf plan :name)) (parent (getf plan :parent))
          (slots (getf plan :slots)) (ctors (getf plan :constructors))
-         (inherited (getf (gethash parent layouts) :slots)))
+         (parent-plan (gethash parent layouts))
+         (inherited (getf parent-plan :slots)))
     (flet ((local-name-p (x)
              (and (symbolp x) (symbol-package x)
                   (not (member (symbol-home world x) '("COMMON-LISP" "KEYWORD") :test #'equal)))))
@@ -462,7 +463,7 @@
           (error "Invalid structure constructor")))
       ;; Use the same expansion as source processing for writer names and
       ;; duplicate checks. No definition or default form runs on import.
-      (loop for definition in (structure-definitions world plan)
+      (loop for definition in (structure-definitions world plan parent-plan)
             for function = (second definition)
             unless (local-name-p (if (consp function) (second function) function))
               do (error "Invalid structure function")

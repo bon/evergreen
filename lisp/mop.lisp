@@ -45,15 +45,20 @@
 ;;; Structures defined in a resident session register their name, their
 ;;; :INCLUDE chain (most specific first) and a compiled type test. Method
 ;;; dispatch and run-time TYPEP use these rows.
-(defun %register-structure (name lineage test slots &optional constructor allocator)
-  ;; Rows are (NAME LINEAGE TEST DEPTH SLOTS CONSTRUCTOR ALLOCATOR). Car and cdr walks keep the MOP
-  ;; library from linking sequence functions into every unit.
+(defun %register-structure (name lineage test slots &optional constructor allocator
+                                                           initializer)
+  ;; Rows are (NAME LINEAGE TEST DEPTH SLOTS CONSTRUCTOR ALLOCATOR
+  ;; INITIALIZER). Car and cdr walks keep the MOP library from linking
+  ;; sequence functions into every unit.
   (let ((rows (%read-cell '*structure-classes* nil)) (kept nil) (depth 0) (tail lineage))
     (loop while tail do (setf depth (+ depth 1) tail (cdr tail)))
     (loop while rows do
       (unless (eq (car (car rows)) name) (setf kept (cons (car rows) kept)))
       (setf rows (cdr rows)))
-    (setf *structure-classes* (cons (list name lineage test depth slots constructor allocator) kept)))
+    (setf *structure-classes*
+          (cons (list name lineage test depth slots constructor allocator
+                      initializer)
+                kept)))
   name)
 
 ;;; A structure's type and slot values, (NAME VALUE ...), for EQUALP; NIL
@@ -334,9 +339,11 @@
 (defun %primitive-precedences ()
   '#((null symbol list sequence) (cons list sequence)
      (string vector array sequence) (symbol) (character)
-     (integer rational real number) (ratio rational real number)
+     (fixnum integer rational real number) (ratio rational real number)
      (single-float float real number) (double-float float real number)
-     (complex number) (simple-vector vector array sequence) (string-stream stream)))
+     (complex number) (simple-vector vector array sequence)
+     (string-stream stream)
+     (bignum integer rational real number)))
 
 (defun %profile-class-name (names index)
   ;; CLASS-OF reports VECTOR for a simple vector. Dispatch still
@@ -632,6 +639,10 @@
   (%shared-initialize-slots object slot-names args))
 
 (defun %shared-initialize-slots (object slot-names args)
+  (unless (or (%instance-p (%instance-storage object)) (%meta-p object))
+    ;; Structures keep their own slots. Their initializer applied the
+    ;; slot defaults when the object was allocated.
+    (return-from %shared-initialize-slots object))
   (dolist (slot (%meta-slots (%slots-class (%instance-storage object))))
     (let* ((name (first slot))
            (supplied (and (second slot)
@@ -710,13 +721,34 @@
 (defun %install-condition-constructors (table)
   (setf *condition-constructors* table))
 
+(defun %make-structure-instance (meta args)
+  ;; MAKE-INSTANCE on a structure class allocates a structure with its
+  ;; DEFSTRUCT slot defaults, then runs INITIALIZE-INSTANCE methods.
+  (let* ((name (%meta-name meta))
+         (row (assoc name (%read-cell '*structure-classes* nil)))
+         (initializer (and row (eighth row)))
+         (allocator (and row (seventh row)))
+         (object (cond (initializer (funcall initializer))
+                       (allocator (funcall allocator))
+                       (t (error "No structure initializer for ~S" name))))
+         (state (%initialization-state))
+         (actual (cons object args))
+         (sorted (%applicable-methods (car state) actual (cdr state)))
+         (shared (%shared-initialize-methods object)))
+    (%check-initargs nil args (append sorted shared))
+    (%invoke-chain 'initialize-instance (car state) (cdr state) sorted
+                   (%select sorted :around) t actual)
+    object))
+
 (defun %create-instance (meta args)
-  (if (%class-member-p 'condition (%meta-precedence meta))
-      (let* ((name (%meta-name meta))
-             (table (%read-cell '*condition-constructors* nil))
-             (ctor (and table (gethash name table))))
-        (if ctor (apply ctor args) (apply #'make-condition name args)))
-      (%make-standard-instance meta args)))
+  (cond ((%class-member-p 'condition (%meta-precedence meta))
+         (let* ((name (%meta-name meta))
+                (table (%read-cell '*condition-constructors* nil))
+                (ctor (and table (gethash name table))))
+           (if ctor (apply ctor args) (apply #'make-condition name args))))
+        ((eq (%meta-name (%meta-metaclass meta)) 'structure-class)
+         (%make-structure-instance meta args))
+        (t (%make-standard-instance meta args))))
 
 (defun %make-instance-by-name (next name &rest args)
   (declare (ignore next))
@@ -1093,7 +1125,7 @@
         ((stringp object) 2)
         ((symbolp object) 3)
         ((characterp object) 4)
-        ((typep object 'integer) 5)
+        ((integerp object) (if (typep object 'fixnum) 5 12))
         ((typep object 'ratio) 6)
         ((typep object 'single-float) 7)
         ((typep object 'double-float) 8)

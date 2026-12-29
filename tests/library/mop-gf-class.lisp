@@ -24,3 +24,13 @@
   (prog1 (list (class-name (class-of #'gc-file)) (gc-file 3))
     (delete-file path)
     (delete-file (compile-file-pathname path))))
+(let ((path #p"/tmp/egcl-mop-gf-class-ew-test.lisp"))
+  (with-open-file (out path :direction :output :if-exists :supersede)
+    (write-string (concatenate 'string
+      "(eval-when (:compile-toplevel :load-toplevel :execute)"
+      " (defgeneric gc-ew (x) (:generic-function-class gc-gf)"
+      "  (:method (x) (list :ew x))))") out))
+  (load (compile-file path :verbose nil :print nil))
+  (prog1 (list (class-name (class-of #'gc-ew)) (gc-ew 4))
+    (delete-file path)
+    (delete-file (compile-file-pathname path))))

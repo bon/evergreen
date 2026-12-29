@@ -1457,11 +1457,17 @@
        (when (and mode (session-helper-installer s)) (register-generic s form t))
        (when loadp (register-generic s form nil))
        ;; :GENERIC-FUNCTION-CLASS: the generic becomes an instance of it (#780).
+       ;; COMPILE-FILE has no publisher until the FASL is loaded, so the
+       ;; generic and its class change must wait for the load action then.
        (let ((class (assoc :generic-function-class (cdddr form))))
          (when class
-           (process-top-level s `(,(target-symbol w "EGCL-MOP" "SET-GENERIC-FUNCTION-CLASS")
-                                  ',(second form) ',(second class))
-                              mode loadp env)))
+           (let ((setter
+                   `(,(target-symbol w "EGCL-MOP" "SET-GENERIC-FUNCTION-CLASS")
+                     ',(second form) ',(second class))))
+             (cond ((and mode (session-function-publisher s))
+                    (process-top-level s setter mode loadp env))
+                   (loadp
+                    (process-top-level s setter nil t env))))))
        (when (and mode (session-function-publisher s))
          (target-fdefinition s (second form))))
       ((and (world-mop-package w) (eq op (standard-name s "DEFMETHOD")))
@@ -1507,7 +1513,10 @@
          (register-structure-plan s plan (session-helper-installer s))
          (when (and loadp (session-native-file-p s))
            (record-action s (list :layout plan)))
-         (dolist (definition (structure-definitions w plan))
+         (dolist (definition (structure-definitions
+                              w plan
+                              (and (getf plan :parent)
+                                   (gethash (getf plan :parent) layouts))))
            (install-definition s definition mode loadp)
            (install-private-reader s w name definition))
          ;; Let code dispatch on and test the structure at run time:
@@ -1557,7 +1566,13 @@
                                           ;; ALLOCATE-INSTANCE bypasses user constructors and initforms.
                                           (list 'lambda nil
                                                 (list* '%allocate-structure name
-                                                       (make-list (length (getf plan :slots))))))
+                                                       (make-list (length (getf plan :slots)))))
+                                          ;; MAKE-INSTANCE applies the slot initforms.
+                                          (list 'lambda nil
+                                                (list* '%allocate-structure name
+                                                       (mapcar (lambda (slot)
+                                                                 (getf slot :init))
+                                                               (getf plan :slots)))))
                                   now later))))
          name))
       ((or (eq op (standard-name s "DEFSETF"))

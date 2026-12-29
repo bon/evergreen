@@ -49,6 +49,8 @@
                  (rational built-in-class real)
                  (ratio built-in-class rational)
                  (integer built-in-class rational)
+                 (fixnum built-in-class integer)
+                 (bignum built-in-class integer)
                  (float built-in-class real)
                  (single-float built-in-class float)
                  (double-float built-in-class float)

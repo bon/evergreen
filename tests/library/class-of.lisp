@@ -63,3 +63,15 @@
       (classify-guard 1.0d0) (classify-guard 4611686018427387907)
       (classify-guard (+ 4611686018427387907 1)) (classify-guard 4611686018427387907))
 (handler-case (classify-guard 1.0d0 :value :invalid) (error () :rejected))
+
+;; FIXNUM and BIGNUM are built-in classes, as in SBCL and CCL.
+(list (class-name (class-of 5)) (class-name (class-of (expt 2 100)))
+      (eq (find-class 'fixnum) (class-of 5))
+      (eq (find-class 'bignum) (class-of (expt 2 100)))
+      (subtypep 'fixnum 'integer))
+(progn (defgeneric classify-integer-width (x))
+       (defmethod classify-integer-width ((x fixnum)) :fixnum)
+       (defmethod classify-integer-width ((x bignum)) :bignum)
+       (defmethod classify-integer-width ((x integer)) :integer)
+       t)
+(list (classify-integer-width 5) (classify-integer-width (expt 2 100)))
